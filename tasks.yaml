@@ -31,11 +31,17 @@ tasks:
           VERSION=$(uds zarf tools yq -r .metadata.version zarf.yaml)
           helm package chart --version "$VERSION"
           helm push "excaliself-$VERSION.tgz" oci://ghcr.io/tylerobara/excaliself-uds/helm
-      - task: create-package
       - cmd: |
           set -e
           VERSION=$(uds zarf tools yq -r .metadata.version zarf.yaml)
           ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-          uds zarf package publish "zarf-package-excaliself-$ARCH-$VERSION.tar.zst" oci://ghcr.io/tylerobara/uds
+          ARCH_VERSION="$VERSION-$ARCH"
+          restore() { git checkout -- zarf.yaml bundle/uds-bundle.yaml; }
+          trap restore EXIT
+          uds zarf tools yq -i ".metadata.version = \"$ARCH_VERSION\"" zarf.yaml
+          uds zarf tools yq -i ".metadata.version = \"$ARCH_VERSION\"" bundle/uds-bundle.yaml
+          uds zarf tools yq -i ".packages[0].ref = \"$ARCH_VERSION\"" bundle/uds-bundle.yaml
+          uds zarf package create --confirm --skip-sbom
+          uds zarf package publish "zarf-package-excaliself-$ARCH-$ARCH_VERSION.tar.zst" oci://ghcr.io/tylerobara/uds
           uds create bundle --confirm
-          uds publish "bundle/uds-bundle-excaliself-$ARCH-$VERSION.tar.zst" oci://ghcr.io/tylerobara/uds/bundles
+          uds publish "bundle/uds-bundle-excaliself-$ARCH-$ARCH_VERSION.tar.zst" oci://ghcr.io/tylerobara/uds/bundles

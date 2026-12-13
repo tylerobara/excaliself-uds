@@ -1,9 +1,9 @@
 name: Release
 
 # Push a tag like v0.1.0 to publish:
-#   - Helm chart:  oci://ghcr.io/tylerobara/excaliself-uds/helm/excaliself:<version>
-#   - Zarf package: ghcr.io/tylerobara/uds/excaliself:<version> (per arch)
-#   - UDS bundle:   oci://ghcr.io/tylerobara/uds/bundles/excaliself:<version> (per arch)
+#   - Helm chart:   oci://ghcr.io/tylerobara/excaliself-uds/helm/excaliself:<version>
+#   - Zarf package: ghcr.io/tylerobara/uds/excaliself:<version>-<arch>
+#   - UDS bundle:   oci://ghcr.io/tylerobara/uds/bundles/excaliself:<version>-<arch>
 
 on:
   push:
@@ -50,9 +50,6 @@ jobs:
 
   publish-packages:
     strategy:
-      # Sequential: per-arch publishes merge into one multi-arch OCI index.
-      # Parallel jobs race read-modify-write on the index and clobber each other.
-      max-parallel: 1
       matrix:
         include:
           - arch: amd64
@@ -70,13 +67,18 @@ jobs:
           version: v0.43.0
 
       - name: Resolve version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "ARCH_VERSION=${GITHUB_REF_NAME#v}-${{ matrix.arch }}" >> "$GITHUB_ENV"
 
+      # Per-arch tags (e.g. 0.1.0-amd64): stamp the arch into the package/bundle
+      # version so Zarf/UDS publish under the arch-suffixed tag. Distinct tags
+      # per architecture also make parallel matrix jobs safe (no index races).
       - name: Stamp version
         run: |
-          yq -i ".metadata.version = \"$VERSION\"" zarf.yaml
-          yq -i ".metadata.version = \"$VERSION\"" bundle/uds-bundle.yaml
-          yq -i ".packages[0].ref = \"$VERSION\"" bundle/uds-bundle.yaml
+          yq -i ".metadata.version = \"$ARCH_VERSION\"" zarf.yaml
+          yq -i ".metadata.version = \"$ARCH_VERSION\"" bundle/uds-bundle.yaml
+          yq -i ".packages[0].ref = \"$ARCH_VERSION\"" bundle/uds-bundle.yaml
 
       - name: Log in to GHCR
         run: |
@@ -89,7 +91,7 @@ jobs:
       - name: Publish Zarf package
         run: |
           uds zarf package publish \
-            "zarf-package-excaliself-${{ matrix.arch }}-$VERSION.tar.zst" \
+            "zarf-package-excaliself-${{ matrix.arch }}-$ARCH_VERSION.tar.zst" \
             "oci://$PACKAGE_REPO"
 
       - name: Create UDS bundle
@@ -98,5 +100,5 @@ jobs:
       - name: Publish UDS bundle
         run: |
           uds publish \
-            "bundle/uds-bundle-excaliself-${{ matrix.arch }}-$VERSION.tar.zst" \
+            "bundle/uds-bundle-excaliself-${{ matrix.arch }}-$ARCH_VERSION.tar.zst" \
             "oci://$BUNDLE_REPO"

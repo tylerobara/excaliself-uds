@@ -93,13 +93,14 @@ Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yaml`, which stamps the v
 into the chart/Zarf/bundle metadata and publishes OCI artifacts to GHCR:
 
 - Helm chart: `oci://ghcr.io/tylerobara/excaliself-uds/helm/excaliself:<version>`
-- Zarf package (per architecture): `oci://ghcr.io/tylerobara/uds/excaliself:<version>`
-- UDS bundle: `oci://ghcr.io/tylerobara/uds/bundles/excaliself:<version>`
+- Zarf package (per architecture): `oci://ghcr.io/tylerobara/uds/excaliself:<version>-<arch>`
+  (e.g. `0.1.0-amd64`, `0.1.0-arm64`)
+- UDS bundle (per architecture): `oci://ghcr.io/tylerobara/uds/bundles/excaliself:<version>-<arch>`
 
-Deploy the published bundle to any UDS Core cluster:
+Deploy the published bundle matching your cluster architecture:
 
 ```bash
-uds deploy oci://ghcr.io/tylerobara/uds/bundles/excaliself:0.1.0 \
+uds deploy oci://ghcr.io/tylerobara/uds/bundles/excaliself:0.1.0-amd64 \
   --set BETTER_AUTH_SECRET=... --set POSTGRES_PASSWORD=...
 ```
 
