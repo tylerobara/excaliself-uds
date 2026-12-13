@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT
+# yaml-language-server: $schema=https://raw.githubusercontent.com/defenseunicorns/zarf/main/zarf.schema.json
+kind: ZarfPackageConfig
+metadata:
+  name: excaliself
+  description: "Excaliself (self-hosted Excalidraw) with bundled PostgreSQL and native OIDC SSO via UDS Core"
+  version: "0.1.0"
+
+variables:
+  - name: DOMAIN
+    description: "Public domain suffix; the app is exposed at https://excaliself.<DOMAIN>"
+    default: "uds.dev"
+  - name: BETTER_AUTH_SECRET
+    description: "Excaliself auth signing secret (openssl rand -base64 32)"
+    sensitive: true
+  - name: POSTGRES_PASSWORD
+    description: "PostgreSQL password, hex only (openssl rand -hex 24)"
+    sensitive: true
+  - name: SSO_ALLOWED_DOMAINS
+    description: "Email domains that may auto-join on first SSO sign-in (comma-separated)"
+    default: "uds.dev"
+
+components:
+  - name: excaliself
+    required: true
+    description: "Excaliself app with bundled PostgreSQL"
+    charts:
+      - name: excaliself
+        namespace: excaliself
+        version: "0.1.0"
+        localPath: ./chart
+        valuesFiles:
+          - values/common-values.yaml
+    images:
+      # Keep in sync with chart/values.yaml (pinned by digest).
+      - ghcr.io/maciekzygmunt/excaliself:0.15.2@sha256:f199a03ce2adb59a474b92ecca38e2e099aac8868e7c45fbfeb5adfbfadd4a4a
+      - ghcr.io/tylerobara/containers/bitnami-postgres:18.7@sha256:bddd30441b717735094d1f45e47aec9a813c02f63cadce76b3f75300033bf9be

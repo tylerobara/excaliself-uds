@@ -1,0 +1,10 @@
+# Shared Helm values injected into the chart by the Zarf package.
+# ###ZARF_VAR_*### tokens are substituted from zarf.yaml variables at deploy time.
+domain: "###ZARF_VAR_DOMAIN###"
+
+secrets:
+  betterAuthSecret: "###ZARF_VAR_BETTER_AUTH_SECRET###"
+  postgresPassword: "###ZARF_VAR_POSTGRES_PASSWORD###"
+
+sso:
+  allowedDomains: "###ZARF_VAR_SSO_ALLOWED_DOMAINS###"

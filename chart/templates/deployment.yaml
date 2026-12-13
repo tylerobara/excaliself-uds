@@ -1,0 +1,80 @@
+{{- $fullname := include "excaliself.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    app: excaliself
+    {{- include "excaliself.labels" . | nindent 4 }}
+spec:
+  # Exactly one replica: live collaboration rooms live in process memory
+  # (see https://excaliself.com/docs/docker-compose/). Recreate avoids ever
+  # running an old and a new pod at the same time during updates.
+  replicas: {{ .Values.app.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "excaliself.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: excaliself
+        {{- include "excaliself.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: excaliself
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.app.port }}
+          env:
+            - name: BASE_URL
+              value: {{ include "excaliself.baseUrl" . | quote }}
+            {{- if .Values.trustedOrigins }}
+            - name: TRUSTED_ORIGINS
+              value: {{ .Values.trustedOrigins | quote }}
+            {{- end }}
+            {{- if and .Values.sso.enabled .Values.sso.allowedDomains }}
+            - name: SSO_ALLOWED_DOMAINS
+              value: {{ .Values.sso.allowedDomains | quote }}
+            {{- end }}
+            {{- if .Values.imageUploadsPerMinute }}
+            - name: IMAGE_UPLOADS_PER_MINUTE
+              value: {{ .Values.imageUploadsPerMinute | quote }}
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ printf "%s-app" $fullname }}
+            {{- if not .Values.postgres.enabled }}
+            - secretRef:
+                name: {{ .Values.existingDatabaseSecret | quote }}
+            {{- end }}
+            {{- if .Values.sso.enabled }}
+            # Populated by the UDS Operator from the Package CR (OIDC_* keys).
+            # The pod stays pending until the operator creates it (a few seconds).
+            - secretRef:
+                name: {{ .Values.sso.secretName | quote }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.app.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.app.securityContext | nindent 12 }}

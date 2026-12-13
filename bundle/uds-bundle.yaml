@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+kind: UDSBundle
+metadata:
+  name: excaliself
+  description: "Excaliself on UDS Core: app + bundled PostgreSQL, native OIDC SSO"
+  version: "0.1.0"
+
+packages:
+  - name: excaliself
+    path: ../
+    ref: "0.1.0"

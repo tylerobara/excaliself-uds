@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5.1.0
+
+      - name: Set up UDS CLI
+        uses: defenseunicorns/setup-uds@v1.0.2
+        with:
+          version: v0.43.0
+
+      - name: Helm lint
+        run: |
+          helm lint chart \
+            --set secrets.betterAuthSecret=ci-dummy-secret \
+            --set secrets.postgresPassword=ci-dummy-password
+
+      - name: Helm template smoke test
+        run: |
+          helm template chart chart \
+            --namespace excaliself \
+            --set secrets.betterAuthSecret=ci-dummy-secret \
+            --set secrets.postgresPassword=ci-dummy-password \
+            > /tmp/rendered.yaml
+          grep -q "kind: Package" /tmp/rendered.yaml
+          grep -q "kind: StatefulSet" /tmp/rendered.yaml
+          grep -q "api/auth/callback/oidc" /tmp/rendered.yaml
+
+      - name: Build Zarf package
+        run: uds zarf package create --confirm --skip-sbom
+
+      - name: Build UDS bundle
+        run: uds create bundle --confirm
+
+      - name: Validate bundle
+        run: uds inspect bundle/uds-bundle-*.tar.zst > /dev/null

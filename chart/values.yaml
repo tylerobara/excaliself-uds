@@ -1,0 +1,91 @@
+# Excaliself on UDS Core — chart values.
+# When deployed via the Zarf package, values/common-values.yaml overrides
+# `domain`, `secrets.*` and `sso.allowedDomains` from Zarf variables.
+
+# Public domain suffix; the app is exposed at https://excaliself.<domain>
+domain: uds.dev
+
+# Full public base URL override (default: https://excaliself.<domain>)
+baseUrl: ""
+
+# Comma-separated extra origins (scheme://host[:port]) the app may be opened from.
+# SSO only works at BASE_URL. Leave empty for the common single-address setup.
+trustedOrigins: ""
+
+image:
+  repository: ghcr.io/maciekzygmunt/excaliself
+  # Pinned by version and digest for reproducible Zarf packages.
+  tag: "0.15.2@sha256:f199a03ce2adb59a474b92ecca38e2e099aac8868e7c45fbfeb5adfbfadd4a4a"
+  pullPolicy: IfNotPresent
+
+app:
+  # WARNING: Excaliself keeps live collaboration rooms in process memory.
+  # It must run as exactly ONE replica — do not scale this.
+  replicas: 1
+  port: 3000
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: false
+    capabilities:
+      drop:
+        - ALL
+
+# Optional: images per minute one IP may add to a live drawing (app default 30).
+imageUploadsPerMinute: ""
+
+postgres:
+  enabled: true
+  image:
+    repository: ghcr.io/tylerobara/containers/bitnami-postgres
+    # Pinned by version and digest.
+    tag: "18.7@sha256:bddd30441b717735094d1f45e47aec9a813c02f63cadce76b3f75300033bf9be"
+    pullPolicy: IfNotPresent
+  username: excaliself
+  database: excaliself
+  storage: 10Gi
+  # Empty = cluster default StorageClass.
+  storageClass: ""
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# Name of an existing Secret containing DATABASE_URL.
+# Only used when postgres.enabled=false.
+existingDatabaseSecret: ""
+
+# Required at deploy time. Set via --set, Zarf variables, or a uds-config.yaml
+# (see bundle/uds-config.example.yaml). The chart fails fast if these are empty
+# while the features that need them are enabled.
+secrets:
+  # BETTER_AUTH_SECRET: `openssl rand -base64 32`
+  betterAuthSecret: ""
+  # POSTGRES_PASSWORD: hex only, it is embedded in DATABASE_URL: `openssl rand -hex 24`
+  postgresPassword: ""
+
+# Native OIDC SSO through UDS Core / Keycloak. The UDS Package CR registers the
+# client and generates the `secretName` Secret with OIDC_* entries for the app.
+sso:
+  enabled: true
+  # Keycloak client ID (created by the UDS Operator).
+  clientId: uds-excaliself
+  # Secret the operator populates in this namespace.
+  secretName: excaliself-sso
+  # OIDC_NAME button label shown on the sign-in page.
+  name: UDS Core
+  # Email domains allowed to create an account on first SSO sign-in.
+  # Keycloak users created with the uds-common task runner use @uds.dev.
+  allowedDomains: uds.dev
+
+# Extra UDS Package network allow rules (escape hatch for custom deployments).
+additionalNetworkAllow: []

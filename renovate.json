@@ -1,0 +1,62 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "schedule": ["before 5am on monday"],
+  "disabledManagers": ["github-actions"],
+  "packageRules": [
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/maciekzygmunt/excaliself"],
+      "groupName": "excaliself app image",
+      "pinDigests": true
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/tylerobara/containers/bitnami-postgres"],
+      "groupName": "bitnami-postgres image",
+      "pinDigests": true
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Excaliself app image in Helm values (tag + digest)",
+      "fileMatch": ["^chart/values\\.yaml$"],
+      "matchStrings": [
+        "repository: (?<depName>ghcr\\.io/maciekzygmunt/excaliself)[\\s\\S]{0,200}?tag: \"(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "replacementString": "repository: {{{depName}}}\n  # Pinned by version and digest for reproducible Zarf packages.\n  tag: \"{{{newValue}}}@{{{newDigest}}}\"",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Postgres image in Helm values (tag + digest)",
+      "fileMatch": ["^chart/values\\.yaml$"],
+      "matchStrings": [
+        "repository: (?<depName>ghcr\\.io/tylerobara/containers/bitnami-postgres)[\\s\\S]{0,200}?tag: \"(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "replacementString": "repository: {{{depName}}}\n    # Pinned by version and digest.\n    tag: \"{{{newValue}}}@{{{newDigest}}}\"",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Container images in zarf.yaml (keep in sync with chart/values.yaml)",
+      "fileMatch": ["^zarf\\.yaml$"],
+      "matchStrings": [
+        "(?<depName>ghcr\\.io/maciekzygmunt/excaliself):(?<currentValue>[0-9][^@\\s]*)@(?<currentDigest>sha256:[a-f0-9]{64})",
+        "(?<depName>ghcr\\.io/tylerobara/containers/bitnami-postgres):(?<currentValue>[0-9][^@\\s]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "replacementString": "{{{depName}}}:{{{newValue}}}@{{{newDigest}}}",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Keep chart appVersion in sync with the Excaliself image",
+      "fileMatch": ["^chart/Chart\\.yaml$"],
+      "matchStrings": ["appVersion: \"(?<currentValue>[^\"]+)\""],
+      "replacementString": "appVersion: \"{{{newValue}}}\"",
+      "datasourceTemplate": "docker",
+      "packageNameTemplate": "ghcr.io/maciekzygmunt/excaliself"
+    }
+  ]
+}

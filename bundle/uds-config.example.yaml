@@ -1,0 +1,11 @@
+# Example deploy-time configuration. Copy to bundle/uds-config.yaml (gitignored)
+# or to ./uds-config.yaml and fill in real values:
+#   BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+#   POSTGRES_PASSWORD=$(openssl rand -hex 24)
+# Deploy with: UDS_CONFIG=bundle/uds-config.yaml uds deploy uds-bundle-*.tar.zst --confirm
+variables:
+  excaliself:
+    DOMAIN: "uds.dev"
+    BETTER_AUTH_SECRET: "change-me-with-openssl-rand-base64-32"
+    POSTGRES_PASSWORD: "change-me-with-openssl-rand-hex-24"
+    SSO_ALLOWED_DOMAINS: "uds.dev"

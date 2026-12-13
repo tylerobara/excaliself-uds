@@ -1,0 +1,8 @@
+# Build artifacts
+zarf-package-*.tar.zst
+uds-bundle-*.tar.zst
+excaliself-*.tgz
+
+# Local deploy config (contains secrets)
+bundle/uds-config.yaml
+uds-config.yaml

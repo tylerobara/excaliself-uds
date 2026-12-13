@@ -1,0 +1,10 @@
+apiVersion: v2
+name: excaliself
+description: Excaliself (self-hosted Excalidraw) with bundled PostgreSQL and native OIDC SSO, packaged for UDS Core
+type: application
+version: "0.1.0"
+appVersion: "0.15.2"
+home: https://excaliself.com
+sources:
+  - https://github.com/maciekzygmunt/excaliself
+  - https://github.com/tylerobara/excaliself-uds

@@ -1,0 +1,64 @@
+# UDS Package CR: tells the UDS Operator to expose the app on the tenant
+# gateway, register the Keycloak SSO client, and enforce network policies.
+apiVersion: uds.dev/v1alpha1
+kind: Package
+metadata:
+  name: excaliself
+  namespace: {{ .Release.Namespace }}
+spec:
+  network:
+    serviceMesh:
+      mode: ambient
+    expose:
+      - service: {{ include "excaliself.fullname" . }}
+        selector:
+          app: excaliself
+        gateway: tenant
+        host: excaliself
+        port: 3000
+        uptime:
+          checks:
+            paths:
+              - "/api/health"
+    allow:
+      # App <-> bundled Postgres (same namespace)
+      - direction: Ingress
+        remoteGenerated: IntraNamespace
+      - direction: Egress
+        remoteGenerated: IntraNamespace
+      # OIDC discovery / token validation against Keycloak (internal service)
+      - direction: Egress
+        remoteNamespace: keycloak
+        remoteSelector:
+          app.kubernetes.io/name: keycloak
+        selector:
+          app: excaliself
+        port: 8080
+        description: "SSO internal (Keycloak service)"
+      # OIDC discovery / JWKS via the public issuer URL through the tenant gateway
+      - direction: Egress
+        remoteNamespace: istio-tenant-gateway
+        remoteSelector:
+          app: tenant-ingressgateway
+        selector:
+          app: excaliself
+        port: 443
+        description: "SSO external (OIDC issuer via tenant gateway)"
+      {{- with .Values.additionalNetworkAllow }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+  {{- if .Values.sso.enabled }}
+  sso:
+    - name: Excaliself Login
+      protocol: openid-connect
+      clientId: {{ .Values.sso.clientId }}
+      secretName: {{ .Values.sso.secretName }}
+      redirectUris:
+        # Excaliself (Better Auth) OIDC callback; SSO only works at BASE_URL.
+        - {{ printf "https://excaliself.%s/api/auth/callback/oidc" .Values.domain | quote }}
+      secretTemplate:
+        OIDC_ISSUER: {{ printf "https://sso.%s/realms/uds" .Values.domain | quote }}
+        OIDC_CLIENT_ID: "clientField(clientId)"
+        OIDC_CLIENT_SECRET: "clientField(secret)"
+        OIDC_NAME: {{ .Values.sso.name | quote }}
+  {{- end }}

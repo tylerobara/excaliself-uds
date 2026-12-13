@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MIT
+# Local development tasks (UDS CLI / Maru runner): `uds run <task>`
+tasks:
+  - name: create-package
+    description: Build the Zarf package for the host architecture
+    actions:
+      - cmd: uds zarf package create --confirm --skip-sbom
+
+  - name: create-bundle
+    description: Build the Zarf package and the UDS bundle
+    actions:
+      - task: create-package
+      - cmd: uds create bundle --confirm
+
+  - name: deploy
+    description: Build and deploy the bundle to the current cluster (uses bundle/uds-config.yaml when present)
+    actions:
+      - task: create-bundle
+      - cmd: |
+          if [ -f bundle/uds-config.yaml ]; then
+            UDS_CONFIG=bundle/uds-config.yaml uds deploy bundle/uds-bundle-*.tar.zst --confirm
+          else
+            uds deploy bundle/uds-bundle-*.tar.zst --confirm
+          fi
+
+  - name: publish
+    description: Publish Helm chart, Zarf package, and UDS bundle to GHCR (run `docker login ghcr.io` first; versions come from the files in this repo)
+    actions:
+      - cmd: |
+          set -e
+          VERSION=$(uds zarf tools yq -r .metadata.version zarf.yaml)
+          helm package chart --version "$VERSION"
+          helm push "excaliself-$VERSION.tgz" oci://ghcr.io/tylerobara/excaliself-uds/helm
+      - task: create-package
+      - cmd: |
+          set -e
+          VERSION=$(uds zarf tools yq -r .metadata.version zarf.yaml)
+          ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+          uds zarf package publish "zarf-package-excaliself-$ARCH-$VERSION.tar.zst" oci://ghcr.io/tylerobara/uds
+          uds create bundle --confirm
+          uds publish "bundle/uds-bundle-excaliself-$ARCH-$VERSION.tar.zst" oci://ghcr.io/tylerobara/uds/bundles
