@@ -50,6 +50,9 @@ jobs:
 
   publish-packages:
     strategy:
+      # Sequential: per-arch publishes merge into one multi-arch OCI index.
+      # Parallel jobs race read-modify-write on the index and clobber each other.
+      max-parallel: 1
       matrix:
         include:
           - arch: amd64
