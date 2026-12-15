@@ -1,6 +1,6 @@
 # UDS Package CR: tells the UDS Operator to expose the app on the tenant
 # gateway, register the Keycloak SSO client, and enforce network policies.
-apiVersion: uds.dev/v1alpha1
+apiVersion: uds.dev/v1beta1
 kind: Package
 metadata:
   name: excaliself
